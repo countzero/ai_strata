@@ -3,6 +3,11 @@
 This changelog follows [Common Changelog](https://common-changelog.org) and this project adheres
 to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.9.1] - 2026-12-21
+
+### Fixed
+- Correct the README on Qwen4's 1M context: it also takes 1.21 GiB of VRAM from the expert cache, not only pinned RAM ([`01092cc`](https://github.com/countzero/ai_strata/commit/01092cc))
+
 ## [1.9.0] - 2026-12-21
 
 _After pulling: run `git submodule update` and `.\update_strata.ps1 -version v0.2.36.1`. It installs engine 0.1.84 and Strata's Python packages. The new tiers need their models first: `terminal\setup.py --family qwen4-35b-a3b --model UD-IQ4_XS`, `--family nemochonk --model Ultra --mtp on` or `--family unsloth --model UD-IQ4_XS-v31`, each with `--yes --no-start`; setup also installs the Qwen4 and NemoChonk engines._
@@ -118,6 +123,7 @@ _Initial release._
 - Pin Strata v0.1.44.1 as the submodule `vendor/strata` ([`83cf904`](https://github.com/countzero/ai_strata/commit/83cf904))
 - Add the agent rules and the plan-review and release skills ([`3b12a27`](https://github.com/countzero/ai_strata/commit/3b12a27), [`ed51fa6`](https://github.com/countzero/ai_strata/commit/ed51fa6))
 
+[1.9.1]: https://github.com/countzero/ai_strata/releases/tag/v1.9.1
 [1.9.0]: https://github.com/countzero/ai_strata/releases/tag/v1.9.0
 [1.8.0]: https://github.com/countzero/ai_strata/releases/tag/v1.8.0
 [1.7.0]: https://github.com/countzero/ai_strata/releases/tag/v1.7.0
