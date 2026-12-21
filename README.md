@@ -29,22 +29,43 @@ and the server warns about it once at start.
 
 ## Tiers
 
-Medians of `.\benchmark.ps1` (Strata's `tools\strata_bench.py`, default suite, 3 runs each)
-against a running server.
+Medians of `.\benchmark.ps1` (Strata's `tools\strata_bench.py`, default suite) against a running
+server: 3 runs each for the 24 GB row, 5 runs each through `.\experiment.ps1` (after one unmeasured
+warm-up pass) for the v0.2.36.1 rows.
 
-| Tier file                                                      | Hardware                                                                     | Strata    | Chat decode | 16K prompt   | Agent decode | Agent cache hit |
-| -------------------------------------------------------------- | ---------------------------------------------------------------------------- | --------- | ----------- | ------------ | ------------ | --------------- |
-| `qwen3.8-flash-next.unsloth-ud-iq4_xs.24GB_VRAM_192GB_RAM`     | RTX PRO 5000 Blackwell Laptop 24 GB, 192 GB RAM, 24 cores                    | v0.2.4.2  | 73.6 tok/s  | 2555 tok/s   | 50.0 tok/s   | 69.5 %          |
-| `qwen3.8-flash-next.unsloth-ud-iq4_xs.16GB_8GB_VRAM_128GB_RAM` | RTX 4070 Ti SUPER 16 GB + RTX 2060 SUPER 8 GB (vision), 128 GB RAM, 16 cores | v0.2.17   | 46.6 tok/s  | 3087 tok/s   | 60.0 tok/s   | 71.1 %          |
+| Tier file                                                          | Hardware                                                                     | Strata    | Chat decode | 16K prompt | Agent decode | Agent cache hit |
+| ------------------------------------------------------------------ | ---------------------------------------------------------------------------- | --------- | ----------- | ---------- | ------------ | --------------- |
+| `qwen3.8-flash-next.unsloth-ud-iq4_xs.24GB_VRAM_192GB_RAM`         | RTX PRO 5000 Blackwell Laptop 24 GB, 192 GB RAM, 24 cores                    | v0.2.4.2  | 73.6 tok/s  | 2555 tok/s | 50.0 tok/s   | 69.5 %          |
+| `qwen3.8-flash-next.unsloth-ud-iq4_xs-v31.16GB_8GB_VRAM_128GB_RAM` | RTX 4070 Ti SUPER 16 GB + RTX 2060 SUPER 8 GB (vision), 128 GB RAM, 16 cores | v0.2.36.1 | 58.8 tok/s  | 3035 tok/s | 67.5 tok/s   | 71.8 %          |
+| `qwen4-35b-a3b.unsloth-ud-iq4_xs.16GB_8GB_VRAM_128GB_RAM`          | RTX 4070 Ti SUPER 16 GB + RTX 2060 SUPER 8 GB (vision), 128 GB RAM, 16 cores | v0.2.36.1 | 195.2 tok/s | 6385 tok/s | 203.9 tok/s  | 71.7 %          |
+| `nemochonk-nano-95b-a7b.strata-ultra.16GB_8GB_VRAM_128GB_RAM`      | RTX 4070 Ti SUPER 16 GB + RTX 2060 SUPER 8 GB (unused), 128 GB RAM, 16 cores | v0.2.36.1 | 61.7 tok/s  | 4288 tok/s | 63.6 tok/s   | 56.3 %          |
 
 The 24 GB row was measured with about 1 GB of VRAM taken by other programs at start. v0.2.2
 gave 73.5 tok/s chat decode, 2701 tok/s 16K prompt and 57.0 tok/s agent decode on a free card,
-in an earlier session; it was not rerun beside v0.2.4.2. The 16 GB row was measured on v0.2.17
-(engine 0.1.63), in the second benchmark after the start: the first, right after the model
-loaded, gave 34.0 tok/s chat decode and 54.5 tok/s agent decode. v0.2.15 (engine 0.1.60) gave
-48.1 tok/s chat decode, 3071 tok/s 16K prompt, 60.5 tok/s agent decode and 69.2 % cache hit in an
-earlier session, and was not rerun beside it. Chat decode spreads 43.4 to 57.8 tok/s over the
-runs, so its drop is within the noise.
+in an earlier session; it was not rerun beside v0.2.4.2.
+
+The 16 GB rows were measured on 2026-12-21. Qwen3.8 ran engine 0.1.84, Qwen4 its own engine
+0.1.84 (`strata-q4-lite`), NemoChonk its own engine 0.1.88 (`strata-nemochonk`).
+
+- Qwen3.8 v3.1: it replaces the earlier Unsloth UD-IQ4_XS on this machine, which gave 51.9 tok/s
+  chat decode, 3075 tok/s 16K prompt and 65.0 tok/s agent decode on the same day and settings.
+  `STRATA_L3_PF=1` gave 57.9 to 58.8 tok/s chat decode and 67.5 to 68.4 tok/s
+  agent decode in three runs, against 55.1 to 56.1 and 62.4 to 64.0 in four baselines, with the
+  16K prompt unchanged. `--kv-resident 32768`, `--spec-min-p 0.5` and `--vram-reserve-mib 700`
+  stayed within the noise. Auto drafting picks MTP, as the DFlash2 drafter is not downloaded.
+- Qwen4: `--prefill auto` instead of 4096 read a 16K prompt at 6385 tok/s against 5691 and 5696
+  in the baselines; decode stayed within the noise. `STRATA_SPEC_COST=1`, `STRATA_L3_PF=1`, a
+  768 MiB reserve and a drafting depth of 4 gave nothing. The tier serves 1,048,576 tokens
+  (`--max-context 1048576`, the model's native length, no RoPE scaling); the row above was
+  measured at 262,144, and the 1M setting was not benchmarked. Only the 32K window of the KV
+  cache stays in VRAM, so a full 1M context adds about 7.7 GiB of pinned RAM, not VRAM.
+- NemoChonk: `--cpu-experts 12` gave 60.0 and 61.7 tok/s chat decode and 61.3 and 63.6 tok/s
+  agent decode in two rounds, against 56.2 to 61.2 and 51.9 to 61.7 in four baselines: a small
+  gain, partly within the drift. `--spec 1` helped chat decode in one round only, `NCX_TMAX`
+  1024 or 4096 gave nothing, and `NCX_KV_TYPE=q8` read prompts 17 % slower. Its prompt cache
+  reuses earlier turns in whole 4096-token blocks, so its cache hit stays at 56 %.
+- The 2060 SUPER as an expert peer (`--peer-device`) halved Qwen4's speed, cut NemoChonk's
+  prompt speed by 65 % and did not load for Qwen3.8 (out of memory beside the vision reader).
 
 ## Try another context or parallel requests
 

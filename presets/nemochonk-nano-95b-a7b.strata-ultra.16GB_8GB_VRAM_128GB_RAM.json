@@ -1,0 +1,46 @@
+{
+ "exe": "component:strata-nemochonk",
+ "args": [
+  "--model",
+  "D:\\AI\\LLM\\gguf\\NemoChonk-Nano-95B-A7B\\models\\nemochonk\\NemoChonk-Nano-95B-A7B-Ultra.strata",
+  "--ctx",
+  "262144",
+  "--vision",
+  "D:\\AI\\LLM\\gguf\\NemoChonk-Nano-95B-A7B\\models\\nemochonk\\NemoChonk-Nano-95B-A7B-Vision.strata",
+  "--vision-mode",
+  "cpu",
+  "--dmtp5",
+  "D:\\AI\\LLM\\gguf\\NemoChonk-Nano-95B-A7B\\models\\nemochonk\\NemoChonk-Nano-95B-A7B-DMTP5.strata",
+  "--cpu-experts",
+  "12"
+ ],
+ "cwd": ".",
+ "host": "0.0.0.0",
+ "tokenizer": "D:\\AI\\LLM\\gguf\\NemoChonk-Nano-95B-A7B\\models\\nemochonk\\tokenizer-serve",
+ "model_name": "nemochonk-ultra",
+ "arch": "nemochonk",
+ "log": "strata-nemochonk-ultra.log",
+ "lib_dirs": [],
+ "nemochonk_vision": "D:\\AI\\LLM\\gguf\\NemoChonk-Nano-95B-A7B\\models\\nemochonk\\NemoChonk-Nano-95B-A7B-Vision.strata",
+ "nemochonk_vision_device": "cpu",
+ "nemochonk_vision_ram_gib": 1.62,
+ "nemochonk_dmtp5": "D:\\AI\\LLM\\gguf\\NemoChonk-Nano-95B-A7B\\models\\nemochonk\\NemoChonk-Nano-95B-A7B-DMTP5.strata",
+ "sampling": {
+  "temperature": 1.0,
+  "top_p": 1.0,
+  "min_p": 0.005
+ },
+ "gpu": 1,
+ "args_written": [
+  "--model",
+  "D:\\AI\\LLM\\gguf\\NemoChonk-Nano-95B-A7B\\models\\nemochonk\\NemoChonk-Nano-95B-A7B-Ultra.strata",
+  "--ctx",
+  "262144",
+  "--vision",
+  "D:\\AI\\LLM\\gguf\\NemoChonk-Nano-95B-A7B\\models\\nemochonk\\NemoChonk-Nano-95B-A7B-Vision.strata",
+  "--vision-mode",
+  "cpu",
+  "--dmtp5",
+  "D:\\AI\\LLM\\gguf\\NemoChonk-Nano-95B-A7B\\models\\nemochonk\\NemoChonk-Nano-95B-A7B-DMTP5.strata"
+ ]
+}
