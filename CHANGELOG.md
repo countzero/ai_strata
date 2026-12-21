@@ -3,6 +3,24 @@
 This changelog follows [Common Changelog](https://common-changelog.org) and this project adheres
 to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.9.0] - 2026-12-21
+
+_After pulling: run `git submodule update` and `.\update_strata.ps1 -version v0.2.36.1`. It installs engine 0.1.84 and Strata's Python packages. The new tiers need their models first: `terminal\setup.py --family qwen4-35b-a3b --model UD-IQ4_XS`, `--family nemochonk --model Ultra --mtp on` or `--family unsloth --model UD-IQ4_XS-v31`, each with `--yes --no-start`; setup also installs the Qwen4 and NemoChonk engines._
+
+### Changed
+- Move Strata to v0.2.36.1 ([`823415e`](https://github.com/countzero/ai_strata/commit/823415e))
+- Run `experiment.ps1` arms on the tier's host, so other devices reach the server during a run ([`fe0669f`](https://github.com/countzero/ai_strata/commit/fe0669f))
+
+### Added
+- Add the 16 GB + 8 GB VRAM / 128 GB RAM tier for Qwen4-35B-A3B UD-IQ4_XS, with a 1M context ([`9b879d9`](https://github.com/countzero/ai_strata/commit/9b879d9))
+- Add the 16 GB + 8 GB VRAM / 128 GB RAM tier for NemoChonk-Nano-95B-A7B Ultra ([`9b879d9`](https://github.com/countzero/ai_strata/commit/9b879d9))
+- Add the 16 GB + 8 GB VRAM / 128 GB RAM tier for Qwen3.8-Flash-Next UD-IQ4_XS v3.1, with `STRATA_L3_PF=1` ([`9b879d9`](https://github.com/countzero/ai_strata/commit/9b879d9))
+- Add `-armFile`, a warm-up run per arm and an Engine column to `experiment.ps1` ([`fe0669f`](https://github.com/countzero/ai_strata/commit/fe0669f))
+- Support component engines (`component:<name>`) in `start.ps1`, `benchmark.ps1` and `experiment.ps1` ([`fe0669f`](https://github.com/countzero/ai_strata/commit/fe0669f))
+
+### Removed
+- Remove the 16 GB + 8 GB VRAM tier for the earlier Qwen3.8-Flash-Next UD-IQ4_XS: the v3.1 tier replaces it ([`9b879d9`](https://github.com/countzero/ai_strata/commit/9b879d9))
+
 ## [1.8.0] - 2026-11-21
 
 _After pulling: run `git submodule update` and `.\update_strata.ps1 -version v0.2.17`. It moves Strata's `.venv` and engine into `vendor\strata\terminal`, installs engine 0.1.63 and Strata's Python packages._
@@ -100,6 +118,7 @@ _Initial release._
 - Pin Strata v0.1.44.1 as the submodule `vendor/strata` ([`83cf904`](https://github.com/countzero/ai_strata/commit/83cf904))
 - Add the agent rules and the plan-review and release skills ([`3b12a27`](https://github.com/countzero/ai_strata/commit/3b12a27), [`ed51fa6`](https://github.com/countzero/ai_strata/commit/ed51fa6))
 
+[1.9.0]: https://github.com/countzero/ai_strata/releases/tag/v1.9.0
 [1.8.0]: https://github.com/countzero/ai_strata/releases/tag/v1.8.0
 [1.7.0]: https://github.com/countzero/ai_strata/releases/tag/v1.7.0
 [1.6.0]: https://github.com/countzero/ai_strata/releases/tag/v1.6.0
