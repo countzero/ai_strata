@@ -13,7 +13,8 @@ README.md -> Usage does, if a server was running at the start.
 
 The configs, the server and engine logs, the results and summary.md go to
 .tmp/bench/experiment-<date>/. The tier files are not changed. The arms bind
-127.0.0.1, so other devices do not reach the server during the run.
+the tier's host, so other devices reach the server on the same port whenever
+an arm has loaded; their requests then count in that arm's numbers.
 
 Arms:
   baseline   the tier as it is
@@ -27,6 +28,12 @@ Arms:
   combo512k  512k and parallel2
   combo1m    --max-context 1048576, YaRN factor 4, and parallel2; a needle at 960K
 
+These are Qwen3.8-Flash-Next flags. A tier on another engine ("arch" set, as
+for NemoChonk) runs baseline and the arms of -armFile only.
+
+Each arm gets one unmeasured benchmark pass first, because the first one after
+a load runs slower.
+
 .PARAMETER tier
 The tier file in presets/ without .json. It must be the one the running server
 uses, because the script starts it again at the end.
@@ -34,6 +41,14 @@ uses, because the script starts it again at the end.
 .PARAMETER arms
 The arms to run, in the order above. Defaults to baseline and the context and
 parallel arms; the speed arms run only when named.
+
+.PARAMETER armFile
+A JSON file of more arms, run after the built-in ones in the file's order:
+{ "<arm>": { "args": { "--flag": "value" }, "env": { "NAME": "value" },
+             "keys": { "<config key>": <value> } } }
+An args value of "" adds the flag alone, null removes the flag and its value;
+an env value of null removes the variable. "keys" replaces top-level config
+keys such as "gpu" or "vision". Name these arms in -arms too.
 
 .PARAMETER runs
 Runs per benchmark test, passed on as --runs. Defaults to the benchmark's 3.
@@ -58,7 +73,7 @@ Shows the manual on how to use this script.
 .\experiment.ps1 -tier qwen3.8-flash-next.unsloth-ud-iq4_xs.24GB_VRAM_192GB_RAM -arms baseline,512k
 
 .EXAMPLE
-.\experiment.ps1 -tier qwen3.8-flash-next.unsloth-ud-iq4_xs.16GB_8GB_VRAM_128GB_RAM -arms baseline,draftvocab,cpuexact,workers15 -runs 5
+.\experiment.ps1 -tier qwen3.8-flash-next.unsloth-ud-iq4_xs-v31.16GB_8GB_VRAM_128GB_RAM -arms baseline,draftvocab,cpuexact,workers15 -runs 5
 #>
 
 [CmdletBinding(PositionalBinding = $false)]
@@ -66,9 +81,11 @@ Param (
     [String]
     $tier,
 
-    [ValidateSet("baseline", "draftvocab", "cpuexact", "workers15", "pffused", "prefill16k", "512k", "parallel2", "combo512k", "combo1m")]
     [String[]]
     $arms = @("baseline", "512k", "parallel2", "combo512k", "combo1m"),
+
+    [String]
+    $armFile,
 
     [Int]
     $runs = 0,
@@ -101,6 +118,7 @@ $url = "http://127.0.0.1:${port}"
 $invariant = [System.Globalization.CultureInfo]::InvariantCulture
 
 $armOrder = @("baseline", "draftvocab", "cpuexact", "workers15", "pffused", "prefill16k", "512k", "parallel2", "combo512k", "combo1m")
+$builtInArms = $armOrder
 
 $armSettings = @{
     "baseline"   = @{ context = 0;       scale = 0; parallel = 0; needles = $null;       depths = $null }
@@ -113,6 +131,25 @@ $armSettings = @{
     "parallel2"  = @{ context = 0;       scale = 0; parallel = 2; needles = $null;       depths = $null }
     "combo512k"  = @{ context = 524288;  scale = 2; parallel = 2; needles = $null;       depths = $null }
     "combo1m"    = @{ context = 1048576; scale = 4; parallel = 2; needles = "960k";      depths = "50" }
+}
+
+if ($armFile) {
+    $custom = Get-Content -Raw -Path $armFile | ConvertFrom-Json -AsHashtable
+
+    foreach ($name in $custom.Keys) {
+        if ($armSettings.ContainsKey($name)) {
+            throw "${armFile}: the arm '${name}' is built in; give it another name."
+        }
+
+        $armSettings[$name] = $custom[$name]
+        $armOrder += $name
+    }
+}
+
+$unknown = @($arms | Where-Object { $_ -notin $armOrder })
+
+if ($unknown) {
+    throw "Unknown arms: $($unknown -join ', '). Built in: $($armOrder -join ', ')."
 }
 
 function Set-Argument {
@@ -132,6 +169,22 @@ function Set-Argument {
 
     if ($value) {
         $list[$index + 1] = $value
+    }
+}
+
+function Remove-Argument {
+    Param ([System.Collections.Generic.List[String]] $list, [String] $name)
+
+    $index = $list.IndexOf($name)
+
+    if ($index -lt 0) {
+        return
+    }
+
+    $list.RemoveAt($index)
+
+    if ($index -lt $list.Count -and -not $list[$index].StartsWith("--")) {
+        $list.RemoveAt($index)
     }
 }
 
@@ -165,7 +218,11 @@ function New-ArmConfig {
 
     if ($settings.args) {
         foreach ($name in $settings.args.Keys) {
-            Set-Argument -list $argumentList -name $name -value $settings.args[$name]
+            if ($null -eq $settings.args[$name]) {
+                Remove-Argument -list $argumentList -name $name
+            } else {
+                Set-Argument -list $argumentList -name $name -value $settings.args[$name]
+            }
         }
     }
 
@@ -175,12 +232,21 @@ function New-ArmConfig {
         }
 
         foreach ($name in $settings.env.Keys) {
-            $config.env | Add-Member -NotePropertyName $name -NotePropertyValue $settings.env[$name] -Force
+            if ($null -eq $settings.env[$name]) {
+                $config.env.PSObject.Properties.Remove($name)
+            } else {
+                $config.env | Add-Member -NotePropertyName $name -NotePropertyValue $settings.env[$name] -Force
+            }
+        }
+    }
+
+    if ($settings.keys) {
+        foreach ($name in $settings.keys.Keys) {
+            $config | Add-Member -NotePropertyName $name -NotePropertyValue $settings.keys[$name] -Force
         }
     }
 
     $config.args = $argumentList.ToArray()
-    $config | Add-Member -NotePropertyName "host" -NotePropertyValue "127.0.0.1" -Force
     $config | Add-Member -NotePropertyName "log" -NotePropertyValue (Join-Path $armPath "engine.log") -Force
 
     $configPath = Join-Path $armPath "config.json"
@@ -194,15 +260,19 @@ function Test-ArmConfig {
     $config = Get-Content -Raw -Path $configPath | ConvertFrom-Json
     $paths = @($config.exe) + @($config.args | Where-Object { $_ -match "\\" })
 
+    # NemoChonk's server writes tokenizer-serve beside the pack's tokenizer at its first start.
     if ($config.tokenizer) {
-        $paths += $config.tokenizer
+        $paths += $config.tokenizer -replace '\\tokenizer-serve$', '\tokenizer'
     }
 
     if ($config.vision) {
         $paths += @($config.vision.exe, $config.vision.mmproj, $config.vision.model) | Where-Object { $_ }
     }
 
-    $missing = $paths | Where-Object { -not (Test-Path -Path (Resolve-StrataPath $_)) }
+    # "component:<name>" names an engine Strata installs under %LOCALAPPDATA%, not a file.
+    $missing = $paths |
+        Where-Object { $_ -notlike "component:*" } |
+        Where-Object { -not (Test-Path -Path (Resolve-StrataPath $_)) }
 
     if ($missing) {
         throw "${configPath} names paths that do not exist: $($missing -join ', ')"
@@ -254,7 +324,8 @@ function Start-ArmServer {
 }
 
 function Wait-Server {
-    Param ($process, [Int] $timeoutInSeconds = 600)
+    # As long as the server waits for a NemoChonk engine to load.
+    Param ($process, [Int] $timeoutInSeconds = 1800)
 
     $deadline = (Get-Date).AddSeconds($timeoutInSeconds)
 
@@ -330,6 +401,7 @@ function Invoke-Arm {
 
     $row = [ordered]@{
         "Arm"                = $arm
+        "Engine"             = "-"
         "Context"            = "-"
         "Slots"              = "-"
         "Chat decode tok/s"  = "-"
@@ -366,6 +438,7 @@ function Invoke-Arm {
         $benchPath = Join-Path $armPath "bench"
 
         # Out-Host: their output would otherwise become this function's return value.
+        & $benchmarkScript -url $url -out (Join-Path $armPath "warmup") -arguments @("--runs", "1") | Out-Host
         & $benchmarkScript -url $url -out $benchPath -arguments $benchArguments | Out-Host
 
         $resultsPath = Get-ChildItem -Path $benchPath -Filter "results.json" -Recurse -File |
@@ -373,6 +446,7 @@ function Invoke-Arm {
             Select-Object -First 1 -ExpandProperty "FullName"
 
         $results = (Get-Content -Raw -Path $resultsPath | ConvertFrom-Json).results
+        $row["Engine"] = (Get-Content -Raw -Path (Join-Path $benchPath "versions.json") | ConvertFrom-Json).engine
 
         $row["Chat decode tok/s"] = Format-Value -value $results.chat.decode_tps.median -format "0.0"
         $row["16K prompt tok/s"] = Format-Value -value $results.prompts."16K".prompt_tps.median -format "0"
@@ -424,7 +498,7 @@ if (-not (Test-Path -Path $python)) {
 $owner = Get-PortOwner
 $wasRunning = [bool]$owner
 
-if ($wasRunning) {
+if ($wasRunning -and -not $check) {
     $commandLine = (Get-CimInstance -ClassName "Win32_Process" -Filter "ProcessId = ${owner}").CommandLine
 
     if ($commandLine -notlike "*${tier}.json*") {
@@ -434,6 +508,13 @@ if ($wasRunning) {
 
 $runPath = Join-Path $PSScriptRoot ".tmp\bench\experiment-$(Get-Date -Format 'yyyy-MM-dd_HHmm')"
 $selected = @($armOrder | Where-Object { $arms -contains $_ })
+
+$tierArch = (Get-Content -Raw -Path $tierPath | ConvertFrom-Json).arch
+$flashNextArms = @($selected | Where-Object { $_ -ne "baseline" -and $_ -in $builtInArms })
+
+if ($tierArch -and $flashNextArms) {
+    throw "The arms $($flashNextArms -join ', ') set Qwen3.8-Flash-Next flags, and this tier runs '${tierArch}'. Use -armFile."
+}
 $configs = [ordered]@{}
 
 foreach ($arm in $selected) {
@@ -452,7 +533,6 @@ if ($check) {
 }
 
 $strataVersion = git -C $strataPath describe --tags --always
-$engineVersion = (Get-Content -Raw -Path (Join-Path $terminalPath "engine\BUILD.json") | ConvertFrom-Json).version
 
 Write-Host "The server on port ${port} stops in 10 seconds and is down until the arms finish (5 to 15 minutes each). Ctrl+C cancels." -ForegroundColor "Yellow"
 Start-Sleep -Seconds 10
@@ -470,7 +550,7 @@ try {
 
     if ($rows.Count) {
         $table = Format-MarkdownTable -rows $rows
-        $summary = "# Experiment ${tier}`n`nStrata ${strataVersion}, engine ${engineVersion}, $(Get-Date -Format 'yyyy-MM-dd HH:mm').`n`n${table}`n"
+        $summary = "# Experiment ${tier}`n`nStrata ${strataVersion}, $(Get-Date -Format 'yyyy-MM-dd HH:mm').`n`n${table}`n"
         Set-Content -Path (Join-Path $runPath "summary.md") -Value $summary -Encoding "utf8"
         Write-Host $table
     }

@@ -118,7 +118,31 @@ try {
 }
 
 $strataVersion = git -C $strataPath describe --tags --always
-$engineVersion = (Get-Content -Raw -Path (Join-Path $terminalPath "engine\BUILD.json") | ConvertFrom-Json).version
+
+# Qwen4 and NemoChonk run engines of their own, which Strata installs under
+# %LOCALAPPDATA%\Strata\components\shapes. The server names the one it runs;
+# NemoChonk's names its protocol instead, so its version comes from the folder.
+$engineVersion = $null
+
+try {
+    $engineName = "$((Invoke-RestMethod -Uri "${url}/v1/status" -TimeoutSec 10).engine)"
+
+    if ($engineName -match '\d+\.\d+\.\d+(\.\d+)?') {
+        $engineVersion = $Matches[0]
+    } elseif ($engineName -match 'nemochonk|ncx') {
+        $engineVersion = Get-ChildItem -Path (Join-Path $env:LOCALAPPDATA "Strata\components\shapes\nemochonk\engine") -Directory -ErrorAction "SilentlyContinue" |
+            ForEach-Object { [regex]::Match($_.Name, '^\d+(\.\d+)+').Value } |
+            Where-Object { $_ } |
+            Sort-Object -Property { [version]$_ } -Descending |
+            Select-Object -First 1
+    }
+} catch {
+}
+
+if (!$engineVersion) {
+    $engineVersion = (Get-Content -Raw -Path (Join-Path $terminalPath "engine\BUILD.json") | ConvertFrom-Json).version
+}
+
 $outPath = if ($out) {
     [System.IO.Path]::GetFullPath($out, (Get-Location).Path)
 } else {
@@ -126,6 +150,10 @@ $outPath = if ($out) {
 }
 
 New-Item -Path $outPath -ItemType "directory" -Force | Out-Null
+
+[ordered]@{ strata = $strataVersion; engine = $engineVersion; models = @($models.data.id) } |
+    ConvertTo-Json |
+    Set-Content -Path (Join-Path $outPath "versions.json") -Encoding "utf8"
 
 Write-Host "Benchmarking Strata..." -ForegroundColor "Yellow"
 Write-Host "Server: ${url} ($($models.data.id -join ', '))" -ForegroundColor "DarkYellow"

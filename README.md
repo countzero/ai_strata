@@ -50,8 +50,9 @@ runs, so its drop is within the noise.
 
 `.\experiment.ps1 -tier <tier>` measures the tier in five arms (as it is, 512K, two requests at
 once, both, and 1M with two at once). It stops the server on port 8083 after 10 seconds (Ctrl+C
-cancels), runs each arm from a throwaway config under `.tmp\bench\experiment-<date>\` on
-`127.0.0.1`, and starts the tier again at the end. `-check` only builds and checks the configs;
+cancels), runs each arm from a throwaway config under `.tmp\bench\experiment-<date>\` on the
+tier's host and port, so other devices reach each arm once it has loaded (their requests count in
+its numbers), and starts the tier again at the end. `-check` only builds and checks the configs;
 `-arms baseline,512k` runs a part. `summary.md` in the run folder holds the table.
 
 Speed arms run only when named: `draftvocab`, `cpuexact`, `workers15`, `pffused` and

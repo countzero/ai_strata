@@ -29,7 +29,7 @@ Shows the manual on how to use this script.
 .\start.ps1 -tier qwen3.8-flash-next.unsloth-ud-iq4_xs.24GB_VRAM_192GB_RAM
 
 .EXAMPLE
-.\start.ps1 -tier qwen3.8-flash-next.unsloth-ud-iq4_xs.16GB_8GB_VRAM_128GB_RAM -port 8084
+.\start.ps1 -tier qwen3.8-flash-next.unsloth-ud-iq4_xs-v31.16GB_8GB_VRAM_128GB_RAM -port 8084
 #>
 
 Param (
@@ -228,15 +228,17 @@ if (!$tier) {
 $config = Get-Content -Raw -Path $configPath | ConvertFrom-Json
 $paths = @($config.exe) + @($config.args | Where-Object { $_ -match "\\" })
 
+# NemoChonk's server writes tokenizer-serve beside the pack's tokenizer at its first start.
 if ($config.tokenizer) {
-    $paths += $config.tokenizer
+    $paths += $config.tokenizer -replace '\\tokenizer-serve$', '\tokenizer'
 }
 
 if ($config.vision) {
     $paths += @($config.vision.exe, $config.vision.mmproj, $config.vision.model) | Where-Object { $_ }
 }
 
-$missing = @($paths | Where-Object {
+# "component:<name>" names an engine Strata installs under %LOCALAPPDATA%, not a file.
+$missing = @($paths | Where-Object { $_ -notlike "component:*" } | Where-Object {
     $path = if ([System.IO.Path]::IsPathRooted($_)) { $_ } else { Join-Path $terminalPath $_ }
     -not (Test-Path -Path $path)
 })
