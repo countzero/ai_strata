@@ -57,8 +57,9 @@ The 16 GB rows were measured on 2026-12-21. Qwen3.8 ran engine 0.1.84, Qwen4 its
   in the baselines; decode stayed within the noise. `STRATA_SPEC_COST=1`, `STRATA_L3_PF=1`, a
   768 MiB reserve and a drafting depth of 4 gave nothing. The tier serves 1,048,576 tokens
   (`--max-context 1048576`, the model's native length, no RoPE scaling); the row above was
-  measured at 262,144, and the 1M setting was not benchmarked. Only the 32K window of the KV
-  cache stays in VRAM, so a full 1M context adds about 7.7 GiB of pinned RAM, not VRAM.
+  measured at 262,144, and the 1M setting was not benchmarked. At 1M the engine pins 10.31 GiB
+  of RAM for the KV cache (2.58 GiB at 262K) and keeps 4553 expert slots in VRAM (7.23 GiB)
+  instead of 5321 (8.44 GiB).
 - NemoChonk: `--cpu-experts 12` gave 60.0 and 61.7 tok/s chat decode and 61.3 and 63.6 tok/s
   agent decode in two rounds, against 56.2 to 61.2 and 51.9 to 61.7 in four baselines: a small
   gain, partly within the drift. `--spec 1` helped chat decode in one round only, `NCX_TMAX`
