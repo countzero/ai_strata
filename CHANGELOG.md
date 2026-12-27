@@ -3,6 +3,16 @@
 This changelog follows [Common Changelog](https://common-changelog.org) and this project adheres
 to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.10.0] - 2026-12-27
+
+_After pulling: run `git submodule update` and `.\update_strata.ps1 -version v0.2.44`. It installs engine 0.1.94 and Strata's Python packages. For Qwen4 and NemoChonk, also run `.\.venv\Scripts\python.exe strata.py components update --no-control --yes` in `vendor\strata\terminal`: it installs their engines 0.1.94 and 0.1.96._
+
+### Changed
+- Move Strata to v0.2.44: on the 16 GB + 8 GB tiers, NemoChonk writes 22 % faster in chat and 31 % faster in agent sessions, and Qwen4 reads a 16K prompt 13 % faster ([`7d19fe0`](https://github.com/countzero/ai_strata/commit/7d19fe0))
+
+### Added
+- Add the update step for the Qwen4 and NemoChonk engines to the README ([`7d19fe0`](https://github.com/countzero/ai_strata/commit/7d19fe0))
+
 ## [1.9.1] - 2026-12-21
 
 ### Fixed
@@ -123,6 +133,7 @@ _Initial release._
 - Pin Strata v0.1.44.1 as the submodule `vendor/strata` ([`83cf904`](https://github.com/countzero/ai_strata/commit/83cf904))
 - Add the agent rules and the plan-review and release skills ([`3b12a27`](https://github.com/countzero/ai_strata/commit/3b12a27), [`ed51fa6`](https://github.com/countzero/ai_strata/commit/ed51fa6))
 
+[1.10.0]: https://github.com/countzero/ai_strata/releases/tag/v1.10.0
 [1.9.1]: https://github.com/countzero/ai_strata/releases/tag/v1.9.1
 [1.9.0]: https://github.com/countzero/ai_strata/releases/tag/v1.9.0
 [1.8.0]: https://github.com/countzero/ai_strata/releases/tag/v1.8.0
