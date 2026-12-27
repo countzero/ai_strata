@@ -31,21 +31,33 @@ and the server warns about it once at start.
 
 Medians of `.\benchmark.ps1` (Strata's `tools\strata_bench.py`, default suite) against a running
 server: 3 runs each for the 24 GB row, 5 runs each through `.\experiment.ps1` (after one unmeasured
-warm-up pass) for the v0.2.36.1 rows.
+warm-up pass) for the v0.2.44 rows.
 
 | Tier file                                                          | Hardware                                                                     | Strata    | Chat decode | 16K prompt | Agent decode | Agent cache hit |
 | ------------------------------------------------------------------ | ---------------------------------------------------------------------------- | --------- | ----------- | ---------- | ------------ | --------------- |
 | `qwen3.8-flash-next.unsloth-ud-iq4_xs.24GB_VRAM_192GB_RAM`         | RTX PRO 5000 Blackwell Laptop 24 GB, 192 GB RAM, 24 cores                    | v0.2.4.2  | 73.6 tok/s  | 2555 tok/s | 50.0 tok/s   | 69.5 %          |
-| `qwen3.8-flash-next.unsloth-ud-iq4_xs-v31.16GB_8GB_VRAM_128GB_RAM` | RTX 4070 Ti SUPER 16 GB + RTX 2060 SUPER 8 GB (vision), 128 GB RAM, 16 cores | v0.2.36.1 | 58.8 tok/s  | 3035 tok/s | 67.5 tok/s   | 71.8 %          |
-| `qwen4-35b-a3b.unsloth-ud-iq4_xs.16GB_8GB_VRAM_128GB_RAM`          | RTX 4070 Ti SUPER 16 GB + RTX 2060 SUPER 8 GB (vision), 128 GB RAM, 16 cores | v0.2.36.1 | 195.2 tok/s | 6385 tok/s | 203.9 tok/s  | 71.7 %          |
-| `nemochonk-nano-95b-a7b.strata-ultra.16GB_8GB_VRAM_128GB_RAM`      | RTX 4070 Ti SUPER 16 GB + RTX 2060 SUPER 8 GB (unused), 128 GB RAM, 16 cores | v0.2.36.1 | 61.7 tok/s  | 4288 tok/s | 63.6 tok/s   | 56.3 %          |
+| `qwen3.8-flash-next.unsloth-ud-iq4_xs-v31.16GB_8GB_VRAM_128GB_RAM` | RTX 4070 Ti SUPER 16 GB + RTX 2060 SUPER 8 GB (vision), 128 GB RAM, 16 cores | v0.2.44   | 57.3 tok/s  | 3105 tok/s | 68.3 tok/s   | 71.4 %          |
+| `qwen4-35b-a3b.unsloth-ud-iq4_xs.16GB_8GB_VRAM_128GB_RAM`          | RTX 4070 Ti SUPER 16 GB + RTX 2060 SUPER 8 GB (vision), 128 GB RAM, 16 cores | v0.2.44   | 189.5 tok/s | 7105 tok/s | 207.1 tok/s  | 71.2 %          |
+| `nemochonk-nano-95b-a7b.strata-ultra.16GB_8GB_VRAM_128GB_RAM`      | RTX 4070 Ti SUPER 16 GB + RTX 2060 SUPER 8 GB (unused), 128 GB RAM, 16 cores | v0.2.44   | 65.9 tok/s  | 4320 tok/s | 70.5 tok/s   | 70.4 %          |
 
 The 24 GB row was measured with about 1 GB of VRAM taken by other programs at start. v0.2.2
 gave 73.5 tok/s chat decode, 2701 tok/s 16K prompt and 57.0 tok/s agent decode on a free card,
 in an earlier session; it was not rerun beside v0.2.4.2.
 
-The 16 GB rows were measured on 2026-12-21. Qwen3.8 ran engine 0.1.84, Qwen4 its own engine
-0.1.84 (`strata-q4-lite`), NemoChonk its own engine 0.1.88 (`strata-nemochonk`).
+The 16 GB rows were measured on 2026-12-27. Qwen3.8 ran engine 0.1.94, Qwen4 its own engine
+0.1.94 (`strata-q4-lite`), NemoChonk its own engine 0.1.96 (`strata-nemochonk`). The same tier
+files on v0.2.36.1, measured on the same day before the update:
+
+| Model     | Chat decode | 16K prompt | Agent decode | Agent cache hit |
+| --------- | ----------- | ---------- | ------------ | --------------- |
+| Qwen3.8   | 55.4 tok/s  | 3017 tok/s | 64.1 tok/s   | 71.9 %          |
+| Qwen4     | 185.3 tok/s | 6299 tok/s | 204.0 tok/s  | 71.7 %          |
+| NemoChonk | 54.0 tok/s  | 4199 tok/s | 53.8 tok/s   | 56.3 %          |
+
+The agent session of v0.2.44's benchmark is about 200 to 400 tokens shorter, so its cache hits
+are not exactly comparable. NemoChonk's 4K prompt got slower, 3556 against 4056 tok/s.
+
+The tuning below was measured on v0.2.36.1 on 2026-12-21 and not repeated on v0.2.44:
 
 - Qwen3.8 v3.1: it replaces the earlier Unsloth UD-IQ4_XS on this machine, which gave 51.9 tok/s
   chat decode, 3075 tok/s 16K prompt and 65.0 tok/s agent decode on the same day and settings.
@@ -56,15 +68,16 @@ The 16 GB rows were measured on 2026-12-21. Qwen3.8 ran engine 0.1.84, Qwen4 its
 - Qwen4: `--prefill auto` instead of 4096 read a 16K prompt at 6385 tok/s against 5691 and 5696
   in the baselines; decode stayed within the noise. `STRATA_SPEC_COST=1`, `STRATA_L3_PF=1`, a
   768 MiB reserve and a drafting depth of 4 gave nothing. The tier serves 1,048,576 tokens
-  (`--max-context 1048576`, the model's native length, no RoPE scaling); the row above was
-  measured at 262,144, and the 1M setting was not benchmarked. At 1M the engine pins 10.31 GiB
+  (`--max-context 1048576`, the model's native length, no RoPE scaling), and the row above was
+  measured with that setting; prompts beyond 16K were not. At 1M the engine pins 10.31 GiB
   of RAM for the KV cache (2.58 GiB at 262K) and keeps 4553 expert slots in VRAM (7.23 GiB)
   instead of 5321 (8.44 GiB).
 - NemoChonk: `--cpu-experts 12` gave 60.0 and 61.7 tok/s chat decode and 61.3 and 63.6 tok/s
   agent decode in two rounds, against 56.2 to 61.2 and 51.9 to 61.7 in four baselines: a small
   gain, partly within the drift. `--spec 1` helped chat decode in one round only, `NCX_TMAX`
-  1024 or 4096 gave nothing, and `NCX_KV_TYPE=q8` read prompts 17 % slower. Its prompt cache
-  reuses earlier turns in whole 4096-token blocks, so its cache hit stays at 56 %.
+  1024 or 4096 gave nothing, and `NCX_KV_TYPE=q8` read prompts 17 % slower. Engine 0.1.88
+  reused earlier turns only in whole 4096-token blocks; 0.1.96 reuses them almost completely
+  and keeps up to 8 GiB of conversations in RAM by itself.
 - The 2060 SUPER as an expert peer (`--peer-device`) halved Qwen4's speed, cut NemoChonk's
   prompt speed by 65 % and did not load for Qwen3.8 (out of memory beside the vision reader).
 
@@ -112,6 +125,11 @@ Never run Strata's `UPDATE.bat`: it pulls `main` and leaves the pinned version.
    engine of the newest release before it, which can be older than `main` expects. Since v0.2.16
    Strata keeps setup, the `.venv` and the engine in `terminal\`; an install of an older version
    moves there on its first update.
+
+   Qwen4 and NemoChonk run on engines of their own, which the script does not update. In
+   `vendor\strata\terminal`, `.\.venv\Scripts\python.exe strata.py components update --no-control --yes`
+   brings the installed ones to the newest release's, whatever version is pinned; `--check` in
+   place of `--yes` only lists them.
 3. Compare setup's config with the tier file:
    `git diff --no-index presets\<tier>.json vendor\strata\terminal\strata-unsloth-ud-iq4_xs.json`.
    Ignore the path differences (relative here, absolute there). Carry over new or changed flags,
